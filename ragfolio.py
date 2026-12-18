@@ -27,6 +27,7 @@ import functools
 import hashlib
 import html
 import ipaddress
+import importlib
 import importlib.util
 import io
 import json
@@ -1165,8 +1166,8 @@ def rebuild_index() -> None:
 
 @st.cache_resource(show_spinner="Loading the embedding model")
 def get_embedder():
-    from sentence_transformers import SentenceTransformer
-
+    sentence_transformers = importlib.import_module("sentence_transformers")
+    SentenceTransformer = sentence_transformers.SentenceTransformer
     return SentenceTransformer(EMBED_MODEL)
 
 
@@ -1317,6 +1318,7 @@ class ImageSourceService:
     @staticmethod
     @functools.lru_cache(maxsize=64)
     def _resolves_public(host: str, _time_bucket: int) -> bool:
+        del _time_bucket
         try:
             records = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
             return bool(records) and all(ipaddress.ip_address(r[4][0].split("%", 1)[0]).is_global for r in records)
@@ -2177,8 +2179,12 @@ def run_turn(prompt: str, cfg: dict) -> None:
                         status.update(label=f"Finding a photo of {image_subject}", expanded=True)
                         image_plan = ImageSearchService.plan(image_subject)
                         image_candidates, _ = ImageSearchService.search(image_plan, cfg["pexels_key"])
+
+                        def ignore_progress(done: int, total: int) -> None:
+                            del done, total
+
                         auto_images, auto_failed = ImageDownloadService.prepare_all(
-                            image_plan, image_candidates, lambda done, total: None
+                            image_plan, image_candidates, ignore_progress
                         )
                         auto_zip = ImageDownloadService.zip_bytes(auto_images) if len(auto_images) > 1 else b""
                         auto_slug = image_plan["slug"]
