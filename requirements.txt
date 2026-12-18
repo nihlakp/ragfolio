@@ -1,0 +1,7 @@
+streamlit>=1.40
+groq
+pypdf
+python-docx
+python-dotenv
+# Optional: semantic and hybrid document search
+# sentence-transformers
